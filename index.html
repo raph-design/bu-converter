@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Bu Converter — 分換算</title>
+<title>Sun Converter — 寸換算</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -452,23 +452,16 @@
   <script type="text/babel">
     const { useState, useMemo } = React;
 
-    // 1 bu = 1/10 sun = 1/100 shaku.  Standard kanejaku shaku = 30.30303 cm = ~11.93 in.
-    // So 1 bu = 0.11930 in (approx).  Using the more precise 1 shaku = 10/33 m.
-    // 1 bu = 1/100 shaku = (10/33)/100 m = 1/330 m = 100/330 cm = 0.303030... cm = 0.119303... in
-    const BU_PER_INCH = 2.54 / 0.30303030303;  // cm-per-in / cm-per-bu  ≈ 8.382
-    const IN_PER_BU = 1 / BU_PER_INCH;         // ≈ 0.119303
+    // 1 bu = 1/10 sun = 1/100 shaku. Standard kanejaku shaku = 30.30303 cm = ~11.93 in.
+    // 1 sun = 1/10 shaku = (10/33)/10 m = 1/33 m ≈ 3.0303 cm ≈ 1.19303 in
+    const BU_PER_INCH  = 2.54 / 0.30303030303;  // cm-per-in / cm-per-bu  ≈ 8.382
+    const IN_PER_BU    = 1 / BU_PER_INCH;        // ≈ 0.119303
+    const SUN_PER_INCH = BU_PER_INCH / 10;       // ≈ 0.83820
+    const IN_PER_SUN   = IN_PER_BU * 10;         // ≈ 1.19303
 
     // ------- helpers -------
-    const fmt = (n, d = 4) => {
-      if (!isFinite(n)) return "—";
-      const r = Number(n.toFixed(d));
-      return r.toString();
-    };
-
-    // Reduce a fraction
     const gcd = (a, b) => b ? gcd(b, a % b) : a;
 
-    // Convert decimal inches → whole + nearest fractional inch (to chosen denom)
     const toFractional = (decimalInches, denom = 32) => {
       const sign = decimalInches < 0 ? -1 : 1;
       const v = Math.abs(decimalInches);
@@ -489,20 +482,14 @@
       return `${whole} ${num}/${den}″`;
     };
 
-    // For a target decimal-inch value and denominator, compute the snapped
-    // fractional value and the signed error (snapped - target).
-    // Positive error => snapped is LARGER than the true value.
-    // Negative error => snapped is SMALLER than the true value.
     const fractionalSnap = (decimalInches, denom) => {
       const snapped = Math.round(decimalInches * denom) / denom;
-      const error = snapped - decimalInches;  // signed
+      const error = snapped - decimalInches;
       return { snapped, error };
     };
 
-    // Format an error magnitude in hundredths-of-an-inch with direction word.
-    // We round to 2 dp; if it rounds to 0.00 we say "exact".
     const fmtError = (signedError) => {
-      const rounded = Math.round(signedError * 100) / 100;  // hundredths
+      const rounded = Math.round(signedError * 100) / 100;
       const mag = Math.abs(rounded).toFixed(2);
       if (rounded === 0) {
         return { text: "exact", dir: "exact", mag: "0.00" };
@@ -520,10 +507,10 @@
         <header>
           <div className="title-block">
             <div className="eyebrow">Workshop · 木工</div>
-            <h1>Bu Converter<span className="jp">分</span></h1>
-            <div className="subtitle">Japanese Bu ⇋ Imperial Inches</div>
+            <h1>Sun Converter<span className="jp">寸</span></h1>
+            <div className="subtitle">Japanese Sun ⇋ Imperial Inches</div>
           </div>
-          <div className="stamp" title="hanko">分</div>
+          <div className="stamp" title="hanko">寸</div>
         </header>
       );
     }
@@ -553,30 +540,30 @@
       );
     }
 
-    // ===== Bu → Inches (decimal) =====
-    function BuToInchesDecimal() {
-      const [bu, setBu] = useState("");
+    // ===== Sun → Inches (decimal) =====
+    function SunToInchesDecimal() {
+      const [sun, setSun] = useState("");
       const [out, setOut] = useState(null);
       const submit = (e) => {
         e?.preventDefault?.();
-        const v = parseFloat(bu);
+        const v = parseFloat(sun);
         if (!isFinite(v)) { setOut(null); return; }
-        setOut(v * IN_PER_BU);
+        setOut(v * IN_PER_SUN);
       };
       return (
         <section className="panel">
           <div className="panel-head">
-            <div className="panel-label">Bu <span className="arrow">→</span> Inches</div>
-            <div className="panel-meta">分 から インチ</div>
+            <div className="panel-label">Sun <span className="arrow">→</span> Inches</div>
+            <div className="panel-meta">寸 から インチ</div>
           </div>
           <form className="row" onSubmit={submit}>
             <input
               type="number"
               inputMode="decimal"
               step="any"
-              placeholder="Enter bu"
-              value={bu}
-              onChange={e => setBu(e.target.value)}
+              placeholder="Enter sun"
+              value={sun}
+              onChange={e => setSun(e.target.value)}
             />
             <button type="submit">Convert</button>
           </form>
@@ -595,32 +582,32 @@
       );
     }
 
-    // ===== Bu → Inches (fractional, with chosen precision + error) =====
-    function BuToInchesFractional({ denom }) {
-      const [bu, setBu] = useState("");
-      const [out, setOut] = useState(null);  // raw decimal inches
+    // ===== Sun → Inches (fractional, with chosen precision + error) =====
+    function SunToInchesFractional({ denom }) {
+      const [sun, setSun] = useState("");
+      const [out, setOut] = useState(null);
       const submit = (e) => {
         e?.preventDefault?.();
-        const v = parseFloat(bu);
+        const v = parseFloat(sun);
         if (!isFinite(v)) { setOut(null); return; }
-        setOut(v * IN_PER_BU);
+        setOut(v * IN_PER_SUN);
       };
       const snap = out === null ? null : fractionalSnap(out, denom);
       const errInfo = snap === null ? null : fmtError(snap.error);
       return (
         <section className="panel">
           <div className="panel-head">
-            <div className="panel-label">Bu <span className="arrow">→</span> Inches</div>
-            <div className="panel-meta">分 から インチ</div>
+            <div className="panel-label">Sun <span className="arrow">→</span> Inches</div>
+            <div className="panel-meta">寸 から インチ</div>
           </div>
           <form className="row" onSubmit={submit}>
             <input
               type="number"
               inputMode="decimal"
               step="any"
-              placeholder="Enter bu"
-              value={bu}
-              onChange={e => setBu(e.target.value)}
+              placeholder="Enter sun"
+              value={sun}
+              onChange={e => setSun(e.target.value)}
             />
             <button type="submit">Convert</button>
           </form>
@@ -644,21 +631,21 @@
       );
     }
 
-    // ===== Inches (decimal) → Bu =====
-    function InchesDecimalToBu() {
+    // ===== Inches (decimal) → Sun =====
+    function InchesDecimalToSun() {
       const [inches, setInches] = useState("");
       const [out, setOut] = useState(null);
       const submit = (e) => {
         e?.preventDefault?.();
         const v = parseFloat(inches);
         if (!isFinite(v)) { setOut(null); return; }
-        setOut(v * BU_PER_INCH);
+        setOut(v * SUN_PER_INCH);
       };
       return (
         <section className="panel">
           <div className="panel-head">
-            <div className="panel-label">Inches <span className="arrow">→</span> Bu</div>
-            <div className="panel-meta">インチ から 分</div>
+            <div className="panel-label">Inches <span className="arrow">→</span> Sun</div>
+            <div className="panel-meta">インチ から 寸</div>
           </div>
           <form className="row" onSubmit={submit}>
             <input
@@ -675,19 +662,19 @@
             <div className="result-label">Result</div>
             <div className="result-value">
               {out === null ? "awaiting input" : <>
-                {out.toFixed(2)}<span className="unit">分</span>
+                {out.toFixed(2)}<span className="unit">寸</span>
               </>}
             </div>
           </div>
           {out !== null && (
-            <div className="result-sub">{(out / 10).toFixed(2)} sun · {(out / 100).toFixed(2)} shaku</div>
+            <div className="result-sub">{(out * 10).toFixed(1)} 分 · {(out / 10).toFixed(3)} 尺</div>
           )}
         </section>
       );
     }
 
-    // ===== Inches (fractional) → Bu =====
-    function InchesFractionalToBu() {
+    // ===== Inches (fractional) → Sun =====
+    function InchesFractionalToSun() {
       const [whole, setWhole] = useState("");
       const [frac, setFrac] = useState("0");
       const [out, setOut] = useState(null);
@@ -712,13 +699,13 @@
         const f = parseFrac(frac);
         if (!isFinite(w) && !isFinite(f)) { setOut(null); return; }
         const total = (isFinite(w) ? w : 0) + (isFinite(f) ? f : 0);
-        setOut(total * BU_PER_INCH);
+        setOut(total * SUN_PER_INCH);
       };
       return (
         <section className="panel">
           <div className="panel-head">
-            <div className="panel-label">Inches <span className="arrow">→</span> Bu</div>
-            <div className="panel-meta">インチ から 分</div>
+            <div className="panel-label">Inches <span className="arrow">→</span> Sun</div>
+            <div className="panel-meta">インチ から 寸</div>
           </div>
           <form className="row split" onSubmit={submit}>
             <div className="field">
@@ -744,12 +731,12 @@
             <div className="result-label">Result</div>
             <div className="result-value">
               {out === null ? "awaiting input" : <>
-                {out.toFixed(2)}<span className="unit">分</span>
+                {out.toFixed(2)}<span className="unit">寸</span>
               </>}
             </div>
           </div>
           {out !== null && (
-            <div className="result-sub">{(out / 10).toFixed(2)} sun · {(out / 100).toFixed(2)} shaku</div>
+            <div className="result-sub">{(out * 10).toFixed(1)} 分 · {(out / 10).toFixed(3)} 尺</div>
           )}
         </section>
       );
@@ -757,68 +744,59 @@
 
     // ===== Table view =====
     function TableView({ denom }) {
-      const [dir, setDir] = useState("bu2in");      // bu2in | in2bu
-      const [step, setStep] = useState(1);
+      const [dir, setDir] = useState("bu2in");
 
       const rows = useMemo(() => {
         const out = [];
-        if (dir === "bu2in") {
-          // Build the integer-bu rows; if step is 1, also splice in any
-          // half-bu values that snap especially well (within 0.02").
-          const half_threshold = 0.02;
-          const close_threshold = 0.01;
+        const close_threshold = 0.01;
+        const half_threshold = 0.02;
 
-          for (let i = 1; i <= 30; i += 1) {
-            const bu = i * step;
+        if (dir === "bu2in") {
+          for (let i = 1; i <= 30; i++) {
+            const bu = i;
             const inches = bu * IN_PER_BU;
             const { snapped, error } = fractionalSnap(inches, denom);
-            const errAbs = Math.abs(error);
-            // close iff rounded-to-hundredths magnitude <= 0.01
             const errRounded = Math.abs(Math.round(error * 100) / 100);
             const isClose = errRounded <= close_threshold + 1e-9;
-            out.push({
-              key: `${bu}`,
-              aLabel: `${bu} 分`,
-              isHalf: false,
-              isClose,
-              inches, snapped, error,
-            });
-
-            // half-bu candidate between this row and the next, only on step=1
-            if (step === 1 && i < 30) {
+            out.push({ key: `b${bu}`, aLabel: `${bu} 分`, isHalf: false, isClose, inches, snapped, error });
+            if (i < 30) {
               const halfBu = bu + 0.5;
               const halfInches = halfBu * IN_PER_BU;
               const halfSnap = fractionalSnap(halfInches, denom);
               const halfRounded = Math.abs(Math.round(halfSnap.error * 100) / 100);
               if (halfRounded <= half_threshold + 1e-9) {
                 out.push({
-                  key: `h${halfBu}`,
-                  aLabel: `${halfBu} 分`,
-                  isHalf: true,
+                  key: `h${halfBu}`, aLabel: `${halfBu} 分`, isHalf: true,
                   isClose: halfRounded <= close_threshold + 1e-9,
-                  inches: halfInches,
-                  snapped: halfSnap.snapped,
-                  error: halfSnap.error,
+                  inches: halfInches, snapped: halfSnap.snapped, error: halfSnap.error,
                 });
               }
             }
           }
-        } else {
-          const inc = step;
-          for (let i = 1; i <= 30; i += 1) {
-            const inches = i * inc;
+        } else if (dir === "sun2in") {
+          for (let i = 1; i <= 20; i++) {
+            const sun = i;
+            const inches = sun * IN_PER_SUN;
+            const { snapped, error } = fractionalSnap(inches, denom);
+            const errRounded = Math.abs(Math.round(error * 100) / 100);
+            const isClose = errRounded <= close_threshold + 1e-9;
+            out.push({ key: `s${sun}`, aLabel: `${sun} 寸`, isHalf: false, isClose, inches, snapped, error });
+          }
+        } else if (dir === "in2bu") {
+          for (let i = 1; i <= 30; i++) {
+            const inches = i / 8;
             const bu = inches * BU_PER_INCH;
-            out.push({
-              key: `i${i}`,
-              aLabel: fmtFractional(inches, 32),
-              isHalf: false,
-              isClose: false,
-              inches, bu,
-            });
+            out.push({ key: `ib${i}`, aLabel: fmtFractional(inches, 8), isHalf: false, isClose: false, inches, bu });
+          }
+        } else {
+          for (let i = 1; i <= 30; i++) {
+            const inches = i / 8;
+            const sun = inches * SUN_PER_INCH;
+            out.push({ key: `is${i}`, aLabel: fmtFractional(inches, 8), isHalf: false, isClose: false, inches, sun });
           }
         }
         return out;
-      }, [dir, step, denom]);
+      }, [dir, denom]);
 
       return (
         <section className="panel">
@@ -829,38 +807,18 @@
 
           <div className="table-controls" style={{ marginTop: 16 }}>
             <div className="seg" role="tablist" aria-label="Direction">
-              <button
-                className={dir === "bu2in" ? "active" : ""}
-                onClick={() => { setDir("bu2in"); setStep(1); }}
-              >Bu → In</button>
-              <button
-                className={dir === "in2bu" ? "active" : ""}
-                onClick={() => { setDir("in2bu"); setStep(1/8); }}
-              >In → Bu</button>
-            </div>
-            <div className="seg" role="tablist" aria-label="Step">
-              {dir === "bu2in" ? (
-                <>
-                  <button className={step === 1 ? "active" : ""} onClick={() => setStep(1)}>×1</button>
-                  <button className={step === 5 ? "active" : ""} onClick={() => setStep(5)}>×5</button>
-                  <button className={step === 10 ? "active" : ""} onClick={() => setStep(10)}>×10</button>
-                </>
-              ) : (
-                <>
-                  <button className={step === 1/16 ? "active" : ""} onClick={() => setStep(1/16)}>1/16</button>
-                  <button className={step === 1/8  ? "active" : ""} onClick={() => setStep(1/8)}>1/8</button>
-                  <button className={step === 1/4  ? "active" : ""} onClick={() => setStep(1/4)}>1/4</button>
-                  <button className={step === 1    ? "active" : ""} onClick={() => setStep(1)}>1″</button>
-                </>
-              )}
+              <button className={dir === "bu2in"  ? "active" : ""} onClick={() => setDir("bu2in")}>Bu → In</button>
+              <button className={dir === "sun2in" ? "active" : ""} onClick={() => setDir("sun2in")}>Sun → In</button>
+              <button className={dir === "in2bu"  ? "active" : ""} onClick={() => setDir("in2bu")}>In → Bu</button>
+              <button className={dir === "in2sun" ? "active" : ""} onClick={() => setDir("in2sun")}>In → Sun</button>
             </div>
           </div>
 
-          {dir === "bu2in" ? (
+          {(dir === "bu2in" || dir === "sun2in") ? (
             <table>
               <thead>
                 <tr>
-                  <th>Bu · 分</th>
+                  <th>{dir === "bu2in" ? "Bu · 分" : "Sun · 寸"}</th>
                   <th>Inches (1/{denom})</th>
                   <th>Error</th>
                 </tr>
@@ -873,13 +831,7 @@
                       <td className="bu">{r.aLabel}</td>
                       <td className="ins">{fmtFractional(r.snapped, denom)}</td>
                       <td className="err">
-                        {errInfo.dir === "exact" ? (
-                          <>exact</>
-                        ) : (
-                          <>
-                            {errInfo.mag}″<span className="dir">{errInfo.dir}</span>
-                          </>
-                        )}
+                        {errInfo.dir === "exact" ? <>exact</> : <>{errInfo.mag}″<span className="dir">{errInfo.dir}</span></>}
                       </td>
                     </tr>
                   );
@@ -891,16 +843,28 @@
               <thead>
                 <tr>
                   <th>Inches</th>
-                  <th>Bu · 分</th>
-                  <th>Sun · 寸</th>
+                  {dir === "in2bu" ? (
+                    <><th>Bu · 分</th><th>Sun · 寸</th></>
+                  ) : (
+                    <><th>Sun · 寸</th><th>Shaku · 尺</th></>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.key}>
                     <td className="bu">{r.aLabel}</td>
-                    <td className="ins">{r.bu.toFixed(2)}<span className="ann">分</span></td>
-                    <td className="ins">{(r.bu / 10).toFixed(2)}<span className="ann">寸</span></td>
+                    {dir === "in2bu" ? (
+                      <>
+                        <td className="ins">{r.bu.toFixed(2)}<span className="ann">分</span></td>
+                        <td className="ins">{(r.bu / 10).toFixed(2)}<span className="ann">寸</span></td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="ins">{r.sun.toFixed(2)}<span className="ann">寸</span></td>
+                        <td className="ins">{(r.sun / 10).toFixed(3)}<span className="ann">尺</span></td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -914,8 +878,8 @@
     function Footer() {
       return (
         <footer>
-          <div className="ref"><b>1 分</b> = 1/10 sun = <b>{IN_PER_BU.toFixed(5)}″</b></div>
-          <div className="ref"><b>1″</b> = <b>{BU_PER_INCH.toFixed(4)} 分</b></div>
+          <div className="ref"><b>1 寸</b> = 10 bu = <b>{IN_PER_SUN.toFixed(5)}″</b></div>
+          <div className="ref"><b>1″</b> = <b>{SUN_PER_INCH.toFixed(4)} 寸</b></div>
         </footer>
       );
     }
@@ -953,13 +917,13 @@
           )}
 
           <div className={"view " + (mode === "frac" ? "active" : "")}>
-            <BuToInchesFractional denom={denom} />
-            <InchesFractionalToBu />
+            <SunToInchesFractional denom={denom} />
+            <InchesFractionalToSun />
           </div>
 
           <div className={"view " + (mode === "decimal" ? "active" : "")}>
-            <BuToInchesDecimal />
-            <InchesDecimalToBu />
+            <SunToInchesDecimal />
+            <InchesDecimalToSun />
           </div>
 
           <div className={"view " + (mode === "table" ? "active" : "")}>
